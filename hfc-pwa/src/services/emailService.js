@@ -1,36 +1,30 @@
-const nodemailer = require('nodemailer');
+const sendEmail = async (options) => {
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.EMAIL_USER;
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: process.env.SMTP_SECURE === 'true',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-  family: 4, // force IPv4
-  connectionTimeout: 10000,
-  greetingTimeout: 10000,
-  socketTimeout: 10000,
-});
+  const payload = {
+    sender: {
+      name: "Fountain HFC",
+      email: senderEmail, // Must match the email verified in Brevo
+    },
+    to: [{ email: options.to }],
+    subject: options.subject,
+    htmlContent: options.html,
+  };
 
-exports.sendReportEmail = async ({ to, subject, html, pdfBuffer, filename }) => {
-  try {
-    const attachments = [];
-    if (pdfBuffer) {
-      attachments.push({ filename: filename || 'report.pdf', content: pdfBuffer });
-    }
-    const info = await transporter.sendMail({
-      from: process.env.SMTP_FROM || `"Fountain HFC" <${process.env.SMTP_USER}>`,
-      to,
-      subject,
-      html,
-      attachments,
-    });
-    console.log(`✅ Email sent to ${to}: ${info.messageId}`);
-    return { success: true, messageId: info.messageId };
-  } catch (error) {
-    console.error('❌ Email error:', error);
-    return { success: false, error: error.message };
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": brevoApiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Brevo API Error: ${error}`);
   }
+
+  return { success: true };
 };
